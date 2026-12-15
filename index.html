@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="fr"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cahier de dettes</title>
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#1d3a6e">
+<style>
+*{box-sizing:border-box}body{margin:0;font:17px/1.5 system-ui,sans-serif;background:#fff;color:#14213d}
+header{background:#1d3a6e;color:#fff;padding:18px}header b{font-size:30px;display:block}
+main{max-width:520px;margin:auto;padding:16px}
+input,button{font:inherit;padding:12px;border-radius:6px;border:1px solid #9bb0d0}
+input{width:100%;margin-bottom:8px}button{background:#1d3a6e;color:#fff;cursor:pointer}
+.row{display:flex;gap:8px}.row button{flex:1}.paie{background:#17714a}
+li{display:flex;justify-content:space-between;padding:12px 8px 12px 14px;border-bottom:1px solid #c9d8ee;border-left:3px solid #d64545;cursor:pointer}
+ul{list-style:none;padding:0}#info{color:#b02a2a;min-height:1.5em;margin:6px 0}
+</style></head><body>
+<header>Business Compagnie CHEIKH-Argent à récupérer<b id="total">0 FCFA</b></header>
+<main>
+<input id="nom" placeholder="Nom du client">
+<input id="montant" type="number" inputmode="numeric" min="1" placeholder="Montant (FCFA)">
+<div class="row"><button id="dette">Ajouter une dette</button><button id="paie" class="paie">Noter un paiement</button></div>
+<p id="info"></p>
+<ul id="liste"></ul>
+</main>
+<script>
+const $=id=>document.getElementById(id), KEY='dettes';
+let clients={};
+try{clients=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const f=n=>n.toLocaleString('fr-FR')+' FCFA';
+function afficher(){
+  $('liste').innerHTML='';let total=0;
+  for(const [nom,s] of Object.entries(clients).sort((a,b)=>b[1]-a[1])){
+    total+=s;
+    const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('strong');
+    a.textContent=nom;b.textContent=f(s);li.append(a,b);
+    li.onclick=()=>{$('nom').value=nom;$('montant').focus()};
+    $('liste').append(li);
+  }
+  $('total').textContent=f(total);
+  if(!total)$('liste').textContent='Aucune dette. Ajoutez votre premier client.';
+}
+function noter(signe){
+  const nom=$('nom').value.trim(), m=Math.round(+$('montant').value);
+  if(!nom||!(m>0)){$('info').textContent='Écrivez le nom et un montant.';return}
+  const ancien=Object.hasOwn(clients,nom)?clients[nom]:0, s=ancien+signe*m;
+  if(s<0){$('info').textContent=nom+' doit seulement '+f(ancien)+'.';return}
+  if(s)clients[nom]=s;else delete clients[nom];
+  try{localStorage.setItem(KEY,JSON.stringify(clients));$('info').textContent=''}
+  catch(e){$('info').textContent='Enregistrement impossible sur ce téléphone.'}
+  $('nom').value=$('montant').value='';afficher();
+}
+$('dette').onclick=()=>noter(1);$('paie').onclick=()=>noter(-1);
+afficher();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
