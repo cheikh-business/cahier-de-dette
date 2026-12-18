@@ -61,6 +61,16 @@ input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:
 .big{font-size:28px;font-weight:800;margin:4px 0 2px;font-variant-numeric:tabular-nums}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
 .toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:20px;z-index:20;font-size:14px}
+
+.licbar{background:#fff4d6;border-bottom:1px solid #ecd9a0;padding:8px 14px;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.licbar button{border:0;background:var(--green);color:#fff;border-radius:8px;padding:6px 10px;font-weight:600;font-size:13px;white-space:nowrap}
+#lock{position:fixed;inset:0;background:var(--bg);z-index:100;overflow:auto;display:flex;align-items:center;justify-content:center;padding:16px}
+#lock[hidden]{display:none}
+.lockbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;width:min(94vw,420px)}
+.lockbox h2{margin:0 0 8px;font-size:20px;color:var(--green-d)}
+.lockbox p{margin:0 0 12px;color:var(--mute);font-size:15px}
+.lockbox a.btn{display:block;text-align:center;text-decoration:none;margin-bottom:10px}
+#lcErr{color:var(--red);font-size:14px;min-height:20px;margin-top:6px}
 </style>
 </head>
 <body>
@@ -71,6 +81,7 @@ input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:
     <div class="kpi"><small>Bénéfice du jour</small><b id="kProfit">0</b></div>
   </div>
 </header>
+<div id="licBar" class="licbar" hidden></div>
 <nav role="tablist">
   <button role="tab" data-tab="vendre">Vendre</button>
   <button role="tab" data-tab="stock">Stock</button>
@@ -108,6 +119,18 @@ input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:
   <label for="eNote">Note (facultatif)</label><input id="eNote" autocomplete="off">
   <div class="actions"><button class="btn ghost" id="eCancel">Annuler</button><button class="btn" id="eSave">Enregistrer</button></div>
 </dialog>
+
+<div id="lock" hidden>
+  <div class="lockbox">
+    <h2 id="lcTitle">Essai terminé</h2>
+    <p id="lcText">Pour continuer à utiliser l'application, entrez votre code d'activation. Vos données restent enregistrées sur ce téléphone.</p>
+    <a class="btn" id="lcWa" target="_blank" rel="noopener">Obtenir un code sur WhatsApp</a>
+    <label for="lcCode">Code d'activation</label>
+    <input id="lcCode" placeholder="CB-XXXX-XXXX" autocomplete="off" autocapitalize="characters">
+    <div id="lcErr"></div>
+    <div class="actions"><button class="btn ghost" id="lcClose" hidden>Fermer</button><button class="btn" id="lcOk">Activer</button></div>
+  </div>
+</div>
 
 <datalist id="clientList"></datalist>
 
@@ -348,6 +371,181 @@ document.addEventListener("click", e => {
   }
 });
 render();
+
+/* ===== Licence : essai gratuit + codes d'activation ===== */
+const LKEY = "cheikh-business-licence";
+const DAY = 86400000, TRIAL_DAYS = 14, CODE_DAYS = 30;
+const WHATSAPP = "237687744697";
+const SALT = "cheikh-business-v1|";
+const CODE_HASHES = [
+  "b9e7754324f32dd371d19e27d710c9e18fdb6adc1bf7a6acdfcd57732430e6e6",
+  "20ca6e8c17c2e462ba95a144259c2b841f42b6dd9334ad1f5f479fcd662a953e",
+  "53b48d22a05d069dd22da0684d79a00b46564ca227a6f56aefd13d24ead0e610",
+  "a8bbf5ffd279f7f2c8da9af58eb4cecd46363a615993bd37b18dac6c65d1b976",
+  "de0622b4f857125a87cd3a37268dcc212aee7a808494122922475f33d50154b3",
+  "6140e3b22d8a23625de29ab2e370813a1aa579d11bff46894a5c2fb18e194de5",
+  "dd7520e6894de321537075955c707d6e9a5320b79024a152b1decf7e7feb6790",
+  "492a99bf8485c77acb20f49f07cef14aa4ea9d8b11b7e136428c6776321181f3",
+  "405aa5f16fca21078617f5cd374d11771ba8974ff4f90149e5a976e5a18c9d6a",
+  "d28ec8e279affcb0d0b548f2453ef877294d2dcfc06d71f68f35fc95b2ebd95b",
+  "d33cbf3a683778db04d8e8e27f6589018978254b3d2e9266cedf8af44a40798a",
+  "5ae62f62b8d295d7f85acdbfcea738be0576827f294bf50f502b5914300227c7",
+  "29a59fff1115f550c2c9f7595837ccaf1e3702d4d267d9c7bc3942474345161d",
+  "dbc3dad78c95b3a279fd443995f1b3e14eaae5e218e9ad58501af14d9e92d2b6",
+  "82f118fb89d1ac0af5c08dd9c730017e13796c0abf092b46a5796cefce43d608",
+  "c74a2326df625f57f03c39bdd58563d90b067a314ca83853bc8b29f3359bae65",
+  "b3a22f956ae35cf5a556f96f2f1a0c1b0b1430131cb49ca6796d89dc600379e2",
+  "61d8eb276e6e6cb42cc2d50330186e018de9021aacddb38770fcdee23ef8acaa",
+  "21887aa614295d0985a3ecb7443a21e6d9f2de206ca7cbfe5666cfd2c45d9309",
+  "0a69e2b3dbd0d04ac3122bb30dbadb0c6a68b84d0dbf073db70277a3e0eb0745",
+  "7db425598974239b7f0389e0cb74d73e32d96265f7f47bfac467e3cb899cbe84",
+  "affefc051b4a497d0850c5b04b161878088454db752c833eeb3e88058958a3b3",
+  "fb61f762357c0dc1a61060fd39bc096244f706510934ab32156ceb1b5f6febbe",
+  "92765c0ffe72a43ece97c8d726af78d8936e39cce5b345aba3a667999d47e2a4",
+  "422c08ca25734e9d5e8d4d6c1ae9c0ee03c49bde4e0efbb57da1c51787b49d8a",
+  "b309a92d4f47f904c0a6996072111a2d50c159db0e2f967bbad2d31ef78d671a",
+  "ff18d7a5e32e7231ef82c05e78a7ca07c520bf3e50089d9aedce25536c10b88d",
+  "297804552659444eda50afc1b8a4ccbdd7bd3deb707e5dc2082cc082f20530ba",
+  "4bc223661b88fd6945048393b2cee154d5af6c3f4db922a88d1475c9f16594b7",
+  "855a267cc6b9734a6c339ddeb08dceff860be5d2d6feb890f4ae73f5cc752a24",
+  "9743fd5c21d17e6dda142e1f8c3553402687337cd6bb17672a9d62e0467cccca",
+  "c95a5a4796354c1107bcb901a531a24c9a784ca2949a94592280562dc8ba3d95",
+  "d6a437503a6731b56dc9e04b575aa89024bf7e86d5158bf850259393383902ce",
+  "bc8ae8db7a5cba03614e9dedf885d7b35cfb1470dc2c53b1eb9365e1506d8e28",
+  "f57eaba9f09b332c8c61f3a3a4e85a73dff35c41f6f2eb08bbb8b8ae39665ebe",
+  "bb2e603a743856c6522c36f520c16a2ac21e39976b463d30799ab085003e9a30",
+  "8fd3073a22cecaad32ccc83713439134217c1df0adc83f1f779fce5027a1bf3a",
+  "e618f2efd803b9fc2c2075b3e7a847bc57e1fad1699f6aff5b9fd2d4e0a22969",
+  "4d8d3ce17187dfe1ad327d1b35f1401dbbd2ea03f9b662ebc5efea09beb6636a",
+  "8e39676167f08957de458419c6b1810758dfdfe488cc1e9fdb7470c4c7af2ac0",
+  "37da23be2d1c4d137cb66f7cc134467cf1c4a8b96ace8376e79ca5a98be0a2ff",
+  "e68ce7fb770a1e2490555671ba854fefbc62542d47e939a34a83250b8d842aa3",
+  "95d0a273a398a253aa6ba5005c6a03d5841997100811e106d60700632f9f5b7a",
+  "eef3c257fbdfc3952b53a8eb0b5235a2d8add5d844a0e99b661aee40a5baec18",
+  "9683c646e4732c66cc05f591f23a949b8ff5e947e946f6eb4dacc1a89eb5e78a",
+  "97f2980a0243cc0809a7e99e7fe7204d65759d964060fc9c459a5e24d283b101",
+  "145db8b921c6883fa9c0b3e0fd089873821df5e0174b4dcf9750e1f1fbfe2431",
+  "dbbdb1e9262d666a5b2be4a9cd969b528931b6f1f38376e8929385ebd3ef82d8",
+  "4a0ab5ade3a430623fab2fa461c7d96ad0bdf74ae542b5a691181bf3f8ec6c40",
+  "95352537fd9483ebb7ab21e302535ff3b8309db5e78d8a85859cfd3285e05787",
+  "9c7a97c48bc14d84f6f61e46b1521dece83fc95a43d1082a27efd5650b0b3ca7",
+  "8712e8162cfc3df5a4c8c77534e494f7ccdb0889d8b4600b53c2ffbe8cf80029",
+  "b1bf81fcbdf471f0a396b275fddf9d9309ed6bcb225016ed6326e2aaeece70d9",
+  "1b11cc2c6e6c974249b5e1a08cca1124996641a35b90941b2678ee043d65e035",
+  "f86bafc42a5f799180557cf5bed4d53fa2dc714268c1444d80c023f72a8ec46f",
+  "5061efea0fa26bc91a7fffe6d560c4bfcec050d8f13dc72ad522e3b6528e3fec",
+  "2f835a893df836671764c6de35267cbebbca0b92ee2adac26a16362f9e59ff2e",
+  "f4c89cfd28cad337f2103b849b41d60914444eb2f77856042e3e062159efd79c",
+  "fe303e1d907cd5d85fa98305dd455cdb785f9a6e5f5b3bd1753facf616cbad06",
+  "98e6eec27d979d476f0c00cc235ce3a069f1363ee2ae02b586abf38b8fbf2665",
+  "4ace30a26626cdb8747212a06a4c30091039f798597c41f0b7629f3dbfb1b975",
+  "62d5dee2cdf83d337c24886b93643b86046e54cc7a0c0add5411cfd57299f010",
+  "dd1df705ea2999d292ea06d2d438f20f7709de219219b0fa7cae2d8805fa7552",
+  "965b551465d5d2b56ec59d9d4d3e9164d0e2a64f2844234f5bce4df059f57071",
+  "f0adc0907f7619e28f42c437461fdce8a4f21e002eb8933bdf131def75795618",
+  "23af027a222524ee8ce827280b3fd50cbc5a8b9653bb8ff4b0dbd40566629800",
+  "9c6005c1df5b44219d496185a1e6f7ca4b67d03f1ccaf218494b95edbbdff6a4",
+  "030e747101a4cf92a3d60c802ef85b03e662e5c6c68aa2df9f9b3f57cd0a5ec7",
+  "e1027cfd8a823b83c2e53ca25ee4d5a3c0fc607d3ed16eef9adaaf01f5c654ff",
+  "f92918279fc668f59d32e0398084210cc418e1cb0917a6effbd7f6a996766175",
+  "dbb84aedb588ecd201fb69d1ab3509927557766abab31260a519e073f60baf07",
+  "95accab8970fd391219ce2324cf8dac7674d48874b3bc56c0caa63f7a1f72c71",
+  "3af1c5532ec91b03baa7ffddcb431f42dd36900de00990d73c809ed6c98ea7f3",
+  "03115070431ecbc8ec66ef1ec6ab1ccc76ade5a27ca2df17cac95261915d59ee",
+  "b611ba6e762d1b1c46dfa340011c79d1128042cad788941bc33e3a37135701fe",
+  "e4fdd6816142ac4b34bb3a2828f804c2789737e203ce7d03ea4ffbe040a030d9",
+  "05844746ac5c9cf1a0a59722f6ee0bec8069a661b92b617ed7cd4bf86051d8c0",
+  "2900a8b6a8c4e5b5f928466565961553daf2c1426dc3cf5c604b7ad16594b103",
+  "2bdca1003dc60c5922959de62586c7d9a16456ae6ab742225fb48ccd70309300",
+  "586d4bc5c480169a9beebba0302090dafc902b552fc2da4369749bef7ccc09a2",
+  "71d0841e978e4c5c5923cea3357137fe31046ae2395fc80f05c03ac1bef73855",
+  "7214a37a99ef44858305575c4af326785b7fc0635ee02411771e2f8d0bd40a96",
+  "98f37986f299003677293f024991f8447e187d145b8a00c4c0ad9290f2ea0d3e",
+  "13c3a12af41ea4838b8630dd56752b2e709181d55850624ba5dcd2e2bed7ac67",
+  "b48f4c54a6dd20812bd520c8ef5abbdc1d81eed0e52f92a3b1775ab17e41d373",
+  "0d3fc2aaa1667ed38ae9a8f3c5fda42fe44834a502080b3f08cef8e26d472acc",
+  "6d53611086235bf5fc43e10150776e5b39fabefec98c5b4f45ca43a9060a3a79",
+  "6317a24fd254c67c3f3a37a9693746b66144938496c0a05d3bf6b3953cae1ee4",
+  "790f803e3888b57f371d175c4dbdb63929e6c412b63709583463a2ea55fe3d0e",
+  "7ef44236ed6f8ffdf6eb222484b6f8964b1e4a8c3e126b57e2020524774e43b9",
+  "061884e2ac872c8b77086f1faa0afaa249fe50d565d6308d7957d41ff914e24b",
+  "abeedf2b416bfd2549842d2da80a35554017ce72f53e3ff07fa6a722bd879195",
+  "661fa17bd3a6c4ad95934a91f6b2298bef2662059488888a0961e4746094275f",
+  "63f18624eecaef59bc9695e39c0156103d5dce6e4fcd96167b937900d844ea9a",
+  "e42effe67f637908b35608e6725de92920a6382f6d4a5ef0aed74626f13bf165",
+  "0958fe3aa92f8555d52ce6311c70a4c883dee0b3a28bdf247516e41656302627",
+  "3be8de83271ab8c9b34d00a4e46db848ba340381449908a34640cbae1280ad6a",
+  "e4e6b1e3ee9e409697f725544e596864e2405ad204d52db0c5de83874d8c4277",
+  "99168fe126e169a53daa4087ac88d26c3ae3dc41ada9b7c94b9200c0df558b6b",
+  "757d90fb90a100fa228ecef00eba6aeb0613c4538757014ced1ddadae6bcd417"
+];
+let lic = { start: 0, until: 0, used: [], seen: 0 };
+try { lic = Object.assign(lic, JSON.parse(localStorage.getItem(LKEY) || "null") || {}); } catch (e) {}
+const saveLic = () => { try { localStorage.setItem(LKEY, JSON.stringify(lic)); } catch (e) {} };
+if (!lic.start) { lic.start = Date.now(); lic.seen = lic.start; saveLic(); }
+
+async function sha256(t) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
+  return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, "0")).join("");
+}
+
+function licState() {
+  let n = Date.now();
+  if (n < lic.seen) n = lic.seen;
+  else { lic.seen = n; saveLic(); }
+  const trialEnd = lic.start + TRIAL_DAYS * DAY;
+  const end = Math.max(trialEnd, lic.until);
+  const days = Math.ceil((end - n) / DAY);
+  return { ok: end > n, days, paid: lic.until > trialEnd && lic.until > n };
+}
+
+function showLock(canClose) {
+  const st = licState();
+  $("#lcTitle").textContent = st.ok ? "Activer un code" : (lic.until ? "Abonnement terminé" : "Essai terminé");
+  $("#lcClose").hidden = !canClose;
+  $("#lcErr").textContent = "";
+  $("#lcCode").value = "";
+  $("#lcWa").href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent("Bonjour Cheikh, je veux mon code d'activation pour CHEIKH Business.");
+  $("#lock").hidden = false;
+}
+
+function refreshLicense() {
+  const st = licState(), bar = $("#licBar");
+  if (!st.ok) { showLock(false); bar.hidden = true; return; }
+  if (!st.paid) {
+    bar.innerHTML = "<span>Essai gratuit : " + st.days + " jour" + (st.days > 1 ? "s" : "") + " restant" + (st.days > 1 ? "s" : "") + "</span><button id=\"lbBtn\">Activer un code</button>";
+    bar.hidden = false;
+  } else if (st.days <= 5) {
+    bar.innerHTML = "<span>Abonnement : " + st.days + " jour" + (st.days > 1 ? "s" : "") + " restant" + (st.days > 1 ? "s" : "") + "</span><button id=\"lbBtn\">Renouveler</button>";
+    bar.hidden = false;
+  } else { bar.hidden = true; }
+  const b = $("#lbBtn"); if (b) b.onclick = () => showLock(true);
+}
+
+async function activate() {
+  const raw = $("#lcCode").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const err = $("#lcErr");
+  if (raw.length < 8) { err.textContent = "Entrez votre code complet."; return; }
+  if (!(window.crypto && crypto.subtle)) { err.textContent = "Ouvrez l'application avec le lien https."; return; }
+  const h = await sha256(SALT + raw);
+  if (lic.used.includes(h)) { err.textContent = "Ce code a déjà été utilisé sur ce téléphone."; return; }
+  if (!CODE_HASHES.includes(h)) { err.textContent = "Code incorrect. Vérifiez et réessayez."; return; }
+  const n = Math.max(Date.now(), lic.seen);
+  lic.until = Math.max(n, lic.until) + CODE_DAYS * DAY;
+  lic.used.push(h); lic.seen = n; saveLic();
+  err.textContent = "";
+  $("#lock").hidden = true;
+  toast("Code activé : " + CODE_DAYS + " jours ajoutés");
+  refreshLicense();
+}
+
+$("#lcOk").onclick = activate;
+$("#lcCode").addEventListener("keydown", e => { if (e.key === "Enter") activate(); });
+$("#lcClose").onclick = () => { $("#lock").hidden = true; };
+setInterval(refreshLicense, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshLicense(); });
+refreshLicense();
+
 if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {})); }
 </script>
 </body>
